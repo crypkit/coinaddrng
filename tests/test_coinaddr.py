@@ -1,4 +1,7 @@
+import hashlib
 import unittest
+
+import base58check
 
 import coinaddrng
 
@@ -91,6 +94,24 @@ class TestCoinaddr(unittest.TestCase):
                 with self.subTest(name=currency.name, address=addr):
                     res = coinaddrng.validate(currency.name, addr)
                     self.assertEqual(res.valid, False)
+
+
+def _b58check(version, body):
+    raw = bytes([version]) + body
+    raw += hashlib.sha256(hashlib.sha256(raw).digest()).digest()[:4]
+    return base58check.b58encode(raw)
+
+
+class TestBase58PayloadLength(unittest.TestCase):
+    def test_wrong_payload_length_rejected(self):
+        for ticker, version in (('btc', 0x00), ('ltc', 0x30), ('doge', 0x1e), ('dash', 0x4c)):
+            good = _b58check(version, bytes(range(1, 21)))
+            with self.subTest(ticker=ticker, length=20):
+                self.assertTrue(coinaddrng.validate(ticker, good).valid)
+            for length in (0, 1, 10, 19, 21, 32, 40):
+                address = _b58check(version, bytes(range(1, length + 1)))
+                with self.subTest(ticker=ticker, length=length):
+                    self.assertFalse(coinaddrng.validate(ticker, address).valid)
 
 
 class TestExtendingCoinaddr(unittest.TestCase):

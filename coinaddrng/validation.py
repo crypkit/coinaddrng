@@ -221,7 +221,7 @@ class Base58CheckValidator(ValidatorBase):
             return self.validate_extended()
 
         """Validate the address."""
-        if 25 > len(self.request.address) > 35:
+        if not 25 <= len(self.request.address) <= 35:
             return False
 
         try:
@@ -231,6 +231,10 @@ class Base58CheckValidator(ValidatorBase):
             return False
 
         if self.network == '':
+            return False
+
+        # 1 version byte + 20-byte hash + 4-byte checksum
+        if len(abytes) != 25:
             return False
 
         checksum = sha256(sha256(abytes[:-4]).digest()).digest()[:4]
